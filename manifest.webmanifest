@@ -1,0 +1,17 @@
+{
+  "name": "My Notebook",
+  "short_name": "Notebook",
+  "description": "Cadernos digitais para escrever, desenhar e colar.",
+  "lang": "pt-BR",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f2b52d",
+  "theme_color": "#f2b52d",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -1,10 +1,19 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <title>My Notebook</title>
-<meta name="claude:search" content="Cadernos digitais em português, salvos na nuvem. A pessoa guarda vários cadernos em pastas, vira as folhas arrastando, escreve e desenha, digita, cola post-its, adesivos e fotos recortadas, move trechos com o laço, importa e baixa PDF e marca páginas com fita. Visual de caderno escolar sobre uma mesa amarela, com um estojo azul de ferramentas. Também: notebook, diário, sketchbook.">
+<meta name="description" content="Cadernos digitais em português, salvos na nuvem. A pessoa guarda vários cadernos em pastas, vira as folhas arrastando, escreve e desenha, digita, cola post-its, adesivos e fotos recortadas, move trechos com o laço, importa e baixa PDF e marca páginas com fita. Visual de caderno escolar sobre uma mesa amarela, com um estojo azul de ferramentas. Também: notebook, diário, sketchbook.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,interactive-widget=overlays-content">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Caveat:wght@500&family=Oleo+Script:wght@700&family=Patrick+Hand&family=Special+Elite&display=swap">
+<meta name="theme-color" content="#f2b52d">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <style>
+@font-face{font-family:'Andika';font-weight:400;font-display:swap;src:url(fonts/andika-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Andika';font-weight:700;font-display:swap;src:url(fonts/andika-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'Caveat';font-weight:500;font-display:swap;src:url(fonts/caveat-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:'Oleo Script';font-weight:700;font-display:swap;src:url(fonts/oleo-script-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'Patrick Hand';font-weight:400;font-display:swap;src:url(fonts/patrick-hand-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Special Elite';font-weight:400;font-display:swap;src:url(fonts/special-elite-latin-400-normal.woff2) format('woff2')}
 :root{color-scheme:light;--desk:#f2b52d;--case:#1c3f86;--case2:#14306a;--ink:#14213d;--red:#d5333c;--paper:#fffefa}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -24,6 +33,7 @@ canvas{display:block}
 #shelf>*{max-width:1000px;margin-inline:auto}
 #shelf h1{font-size:30px;line-height:1.1;margin-block:6px 2px}
 #shelf .state{margin-block:0 12px;font-size:15px}
+#conta,#copia{display:flex;flex-wrap:wrap;gap:8px}#conta{margin-bottom:12px}#copia{margin-top:28px}#conta button,#copia button{min-height:44px;padding:0 16px;border-radius:12px;box-shadow:inset 0 0 0 1.5px #14213d66}#conta .go{background:var(--case);color:#fff;box-shadow:none}
 #shelf .bar{display:flex;gap:8px}#shelf .bar input{flex:1}#shelf .bar button{height:46px;padding:0 16px;border-radius:12px;background:var(--case);color:#fff;flex:none}
 #folders{display:flex;gap:8px;overflow-x:auto;padding-block:12px 2px}#folders button{flex:none;height:44px;padding:0 16px;border-radius:12px;box-shadow:inset 0 0 0 1.5px #14213d66}#folders button[aria-pressed=true]{background:var(--ink);color:#fff}
 #books{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:22px 16px;margin-top:18px}
@@ -99,9 +109,11 @@ input{display:block;width:100%;height:46px;border:1.5px solid #14213d88;border-r
 <div id="sel"></div><button id="zoom">Ver a folha inteira</button><div id="hint" role="status"></div></div>
 <div id="opts"></div>
 <div id="case"><div id="tools"></div></div>
-<div id="shelf" hidden><h1>Meus cadernos</h1><p class="state" role="status"></p><div class="bar"><input id="q" type="search" placeholder="Buscar por título" aria-label="Buscar por título" autocomplete="off"></div><div id="folders"></div><div id="books"></div><p id="none">Nenhum caderno com esse nome.</p><button id="gone"></button></div>
+<div id="shelf" hidden><h1>Meus cadernos</h1><p class="state" role="status"></p><div id="conta" hidden></div><div class="bar"><input id="q" type="search" placeholder="Buscar por título" aria-label="Buscar por título" autocomplete="off"></div><div id="folders"></div><div id="books"></div><p id="none">Nenhum caderno com esse nome.</p><button id="gone"></button><div id="copia"></div></div>
 <input id="file" type="file" accept="image/*,application/pdf" hidden aria-label="Escolher foto ou PDF">
+<input id="bkp" type="file" accept=".json,application/json" hidden aria-label="Escolher cópia de segurança">
 <div id="veil" hidden></div><div id="sheet" role="dialog" aria-modal="true" hidden></div>
+<script src="config.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i),W=600,H=840,LH=32,L0=112;
@@ -190,6 +202,7 @@ const kv={db:null,mem:new Map(),
  run(mode,fn){return new Promise((r,j)=>{const t=kv.db.transaction('kv',mode),q=fn(t.objectStore('kv'));if(mode==='readonly'){q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error)}else{t.oncomplete=()=>r();t.onabort=t.onerror=()=>j(t.error)}})},
  async get(k){return kv.db?kv.run('readonly',s=>s.get(k)):kv.mem.get(k)},
  async set(k,v){if(!kv.db){kv.mem.set(k,v);return}try{await kv.run('readwrite',s=>s.put(v,k));kv.bad=false}catch(e){if(!kv.bad)hint('Este aparelho está sem espaço para guardar o caderno.');kv.bad=true}},
+ async del(k){if(!kv.db){kv.mem.delete(k);return}await kv.run('readwrite',s=>s.delete(k))},
  async all(pre){if(!kv.db)return[...kv.mem].filter(([k])=>k.startsWith(pre));const r=IDBKeyRange.bound(pre,pre+'\uffff');const[k,v]=await Promise.all([kv.run('readonly',s=>s.getAllKeys(r)),kv.run('readonly',s=>s.getAll(r))]);return k.map((x,i)=>[x,v[i]])}};
 const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 let ns='',UI={open:null,pos:{},sound:true};
@@ -205,52 +218,63 @@ async function openHist(){undo=[];redo=[];ui();const id=nb.id,h=await kv.get(ns+
 let uiT;function keepUI(){UI.pos[nb.id]=pos;clearTimeout(uiT);uiT=setTimeout(()=>kv.set(ns+'ui',UI),300)}
 let hT;function keepHist(){const id=nb.id;clearTimeout(hT);hT=setTimeout(()=>{let n=0,i=undo.length;while(i>0&&n<4e6){i--;n+=undo[i].ch.reduce((a,c)=>a+c[1].length,0)}undo=undo.slice(i);if(nb.id===id)kv.set(ns+'h:'+id,{undo,redo})},500)}
 const touched=new Set();let saveT;
-function touch(pid){touched.add(pid);if(nb.seed){delete nb.seed;touchBook()}clearTimeout(saveT);saveT=setTimeout(flush,350)}
+function touch(pid){touched.add(pid);if(nb.seed)touchBook();clearTimeout(saveT);saveT=setTimeout(flush,350)}
 const stamp=r=>{r.u=Math.max(Date.now(),r.base+1,r.u+1);r.dirty=true};
 function flush(){clearTimeout(saveT);if(!nb||!touched.size)return;for(const pid of touched){const i=S.ids.indexOf(pid);if(i<0)continue;const k=key(pid),r=R.get(k)||{base:0,u:0};r.s=enc(S.pages[i]);stamp(r);R.set(k,r);kv.set(ns+'pg:'+k,{...r})}touched.clear();pushSoon()}
 function saveBook(b){kv.set(ns+'nb:'+b.id,{...b})}
-function touchBook(b=nb){delete b.seed;stamp(b);N.set(b.id,b);saveBook(b);pushSoon()}
+function touchBook(b=nb){if(b.seed){delete b.seed;for(const[k,r]of R)if(k.startsWith(b.id+':'))kv.set(ns+'pg:'+k,{...r})}stamp(b);N.set(b.id,b);saveBook(b);pushSoon()}
 addEventListener('pagehide',()=>{flush();push()});document.addEventListener('visibilitychange',()=>{if(document.hidden){flush();push()}});
 
 /* ---------- nuvem: cada página é um documento privado da pessoa ---------- */
-let cloud=null,uid=null,state='local',assets=null,downloads=null;
-const STATE={local:'Salvo neste aparelho',wait:'Conectando à nuvem…',ok:'Salvo na nuvem',busy:'Salvando na nuvem…',off:'Sem conexão: salvo neste aparelho, vai para a nuvem depois',no:'Salvo só neste aparelho: esta conta não pode gravar na nuvem',full:'A nuvem está cheia: salvo só neste aparelho'};
+let cloud=null,uid=null,state='local',conta=null,pessoa=null;
+const STATE={local:'Salvo neste aparelho',wait:'Conectando à nuvem…',ok:'Salvo na nuvem',busy:'Salvando na nuvem…',off:'Sem conexão: salvo neste aparelho, vai para a nuvem depois',no:'Salvo só neste aparelho: esta conta não pode gravar na nuvem',full:'A nuvem chegou ao limite do plano grátis: salvo neste aparelho, tento de novo mais tarde'};
 function setState(s){state=s;document.querySelectorAll('.state').forEach(e=>e.textContent=STATE[s])}
-const base_=()=>cloud.collection('data/users/'+uid),pagesOf=id=>base_().doc('nb_'+id).collection('pages');
+const paginas=id=>cloud.paginas(id);
 let pushT,pushing=false,again=false,wait=0;function pushSoon(ms=1200){clearTimeout(pushT);pushT=setTimeout(push,ms)}
 const CUT=80000;
+/* grava um caderno ou página; se a nuvem tiver versão mais nova, junta as duas antes de tentar de novo */
+async function send(r,keep,write,merge){for(let i=0;i<3&&r.dirty;i++){setState('busy');const u=r.u,old=r.base;r.sent=[...(r.sent||[]).filter(x=>x!==u),u].slice(-8);keep();const sent=r.sent;r.base=u;
+  try{await write(u,old,sent);if(r.u===u)r.dirty=false;r.sent=[];keep();return}catch(e){r.base=old;if(e?.code!=='conflict')throw e;await merge()}}
+ if(r.dirty)throw Object.assign(new Error('conflito'),{code:'unavailable'})}
 async function push(){if(!cloud)return;if(pushing){again=true;return}pushing=true;clearTimeout(pushT);
- try{for(const b of N.values())if(b.dirty&&!b.seed){setState('busy');const u=b.u,old=b.base;b.base=u;try{await base_().doc('nb_'+b.id).set(JSON.parse(JSON.stringify({u,created:b.created,folder:b.folder,del:b.del,order:b.order,cover:b.cover})))}catch(e){b.base=old;throw e}if(b.u===u)b.dirty=false;saveBook(b)}
-  for(const[k,r]of R)if(r.dirty){const[id,pid]=k.split(':');if(N.get(id)?.seed)continue;setState('busy');const u=r.u,s=r.s,old=r.base,n=Math.ceil(s.length/CUT);r.base=u;
-   try{for(let i=1;i<n;i++)await pagesOf(id).doc(pid+'~'+i).set({u,s:s.slice(i*CUT,(i+1)*CUT)});await pagesOf(id).doc(pid).set({u,n,s:s.slice(0,CUT)})}catch(e){r.base=old;throw e}
-   if(r.u===u)r.dirty=false;kv.set(ns+'pg:'+k,{...r})}
+ try{for(const[k]of await kv.all(ns+'up:')){const ref=k.slice((ns+'up:').length),b=await kv.get('im:'+ref);if(b){setState('busy');await cloud.fotos.enviar(ref.slice(2),b)}await kv.del(k)}
+  for(const b of [...N.values()])if(b.dirty&&!b.seed)await send(b,()=>saveBook(b),(u,old,sent)=>cloud.livros.gravar([['nb_'+b.id,JSON.parse(JSON.stringify({u,created:b.created,folder:b.folder,del:b.del,order:b.order,cover:b.cover}))]],old,sent),async()=>gotBooks(await cloud.livros.ler()));
+  for(const k of [...R.keys()]){const[id,pid]=k.split(':');if(!R.get(k).dirty||N.get(id)?.seed)continue;
+   while(R.get(k).dirty){const r=R.get(k);await send(r,()=>R.get(k)===r&&kv.set(ns+'pg:'+k,{...r}),(u,old,sent)=>{const s=r.s,n=Math.ceil(s.length/CUT);return paginas(id).gravar(Array.from({length:n},(_,i)=>i?[pid+'~'+i,{u,s:s.slice(i*CUT,(i+1)*CUT)}]:[pid,{u,n,s:s.slice(0,CUT)}]),old,sent)},async()=>{gotPages(id,await paginas(id).ler());if(R.get(k)!==r)r.dirty=false});if(R.get(k)===r)break}}
   wait=0;setState('ok')}
- catch(e){const c=e&&e.code;if(c==='invalid_argument')setState('no');else if(c==='quota_exceeded')setState('full');else{setState('off');wait=Math.min(120000,wait?wait*2:5000);pushSoon(wait)}}
+ catch(e){const c=e?.code;if(c==='invalid-argument'||c==='permission-denied')setState('no');else if(c==='resource-exhausted'){setState('full');pushSoon(600000)}else{setState('off');wait=Math.min(120000,wait?wait*2:5000);pushSoon(wait)}}
  pushing=false;if(again){again=false;pushSoon()}}
-addEventListener('online',()=>pushSoon(500));
+/* eco de uma gravação deste aparelho cuja resposta se perdeu no caminho */
+const echo=(r,u)=>{if(!r?.sent?.includes(u))return false;r.base=u;if(r.u===u)r.dirty=false;return true};
+addEventListener('online',()=>{pushSoon(500);retryImgs()});
 const busyNow=()=>live||drag||editing||pinch;
-function gotBooks(snap){let fresh=false;for(const d of snap.docs){if(!d.id.startsWith('nb_'))continue;const v=structuredClone(d.data()),id=d.id.slice(3),b=N.get(id);if(!Array.isArray(v.order)||!v.cover||(b&&v.u<=b.base))continue;
+function gotBooks(snap){let fresh=false;for(const d of snap.docs){if(!d.id.startsWith('nb_'))continue;const v=structuredClone(d.data()),id=d.id.slice(3),b=N.get(id);if(!Array.isArray(v.order)||!v.cover||(b&&v.u<=b.base))continue;if(echo(b,v.u)){saveBook(b);continue}
   const n=b||{id};let order=v.order;const mine=b&&b.dirty;if(mine)order=[...order,...b.order.filter(p=>!order.includes(p))];if(order.length%2)order.push(rid());
-  Object.assign(n,{created:v.created,folder:v.folder||'',del:!!v.del,cover:{rib:{},...v.cover},order,u:v.u,base:v.u,dirty:false});if(mine&&order.length>v.order.length)stamp(n);N.set(id,n);saveBook(n);fresh=true;
+  Object.assign(n,{created:v.created,folder:v.folder||'',del:!!v.del,cover:{rib:{},...v.cover},order,u:v.u,base:v.u,dirty:false,sent:[]});if(mine&&order.length>v.order.length)stamp(n);N.set(id,n);saveBook(n);fresh=true;
   if(nb===n){if(busyNow()){lateOpen=true}else reopen()}}
- if(fresh&&nb.seed){const l=books()[0];if(l){N.delete(nb.id);openBook(l);openHist();watchPages()}}
+ if(fresh&&nb.seed){const l=books()[0];if(l){const id=nb.id;N.delete(id);for(const k of [...R.keys()])if(k.startsWith(id+':'))R.delete(k);openBook(l);openHist();watchPages()}}
  if(fresh&&!$('shelf').hidden)drawShelf()}
 let lateOpen=false;
 function gotPages(id,snap){const m=new Map(snap.docs.map(d=>[d.id,d.data()]));let twice=false;if(nb.id===id)flush();
- for(const[pid,v]of m){if(pid.includes('~'))continue;const k=id+':'+pid,r=R.get(k);if(r&&v.u<=r.base)continue;let s=v.s,ok=true;for(let i=1;i<v.n;i++){const q=m.get(pid+'~'+i);if(!q||q.u!==v.u){ok=false;break}s+=q.s}if(!ok)continue;try{JSON.parse(s)}catch(e){continue}
+ for(const[pid,v]of m){if(pid.includes('~'))continue;const k=id+':'+pid,r=R.get(k);if(r&&v.u<=r.base)continue;if(echo(r,v.u)){kv.set(ns+'pg:'+k,{...r});continue}let s=v.s,ok=true;for(let i=1;i<v.n;i++){const q=m.get(pid+'~'+i);if(!q||q.u!==v.u){ok=false;break}s+=q.s}if(!ok)continue;try{JSON.parse(s)}catch(e){continue}
   if(r&&r.dirty&&r.s!==s&&!EDGE.includes(pid)){/* mudou nos dois lugares: guarda as duas */const b=N.get(id),p2=rid(),p3=rid(),i=b.order.indexOf(pid);b.order.splice((i<0?b.order.length:i-i%2+2),0,p2,p3);const c={s:r.s,base:0,u:0};stamp(c);R.set(id+':'+p2,c);kv.set(ns+'pg:'+id+':'+p2,{...c});touchBook(b);twice=true}
   const n={s,u:v.u,base:v.u,dirty:false};R.set(k,n);kv.set(ns+'pg:'+k,n);
   if(nb.id===id){const has=e=>!e.ch.some(c=>c[0]===pid);undo=undo.filter(has);redo=redo.filter(has);keepHist();const i=S.ids.indexOf(pid);if(i>=0){if(busyNow())lateOpen=true;else{S.pages[i]=dec(s);if(sel?.f===i||grp?.f===i)select();dirty(i)}}ui()}}
  if(twice){if(nb.id===id)reopen();hint('Esta página mudou em dois aparelhos. Guardei as duas versões.')}}
 function late(){if(lateOpen&&!busyNow()&&!flip){lateOpen=false;reopen()}}
-let unPages=null;function watchPages(){unPages?.();unPages=null;if(!cloud)return;const id=nb.id;unPages=pagesOf(id).onSnapshot(s=>gotPages(id,s),()=>setState('off'))}
-async function connect(){if(!window.claude?.use)return;claude.use('downloads').then(d=>downloads=d).catch(()=>{});
+let unPages=null;function watchPages(){unPages?.();unPages=null;if(!cloud)return;const id=nb.id;unPages=paginas(id).ouvir(s=>gotPages(id,s),lost)}
+const lost=e=>setState(e?.code==='permission-denied'?'no':'off');
+const script=u=>new Promise((r,j)=>{const s=document.createElement('script');s.src=u;s.onload=r;s.onerror=()=>{s.remove();j(new Error(u))};document.body.append(s)});
+/* sem config.js preenchido o app fica só no aparelho */
+async function connect(){const c=window.FIREBASE_CONFIG;if(!c?.apiKey)return;await script('vendor/firebase.js');await script('nuvem.js');conta=Nuvem.abrir(c);conta.aoTrocar(p=>enter(p).catch(()=>setState('off')))}
+async function enter(p){pessoa=p;drawConta();if(!p){if(uid){flush();setTimeout(()=>location.reload(),400)}else setState('local');return}if(uid===p.id)return;const id=p.id;
  setState('wait');const slow=setTimeout(()=>state==='wait'&&setState('off'),10000);
- const[db,user]=await Promise.all([claude.use('db'),claude.use('user')]).catch(()=>[]);const id=user&&await user.id();if(!db||!id){clearTimeout(slow);setState('local');return}
- const own=await kv.get(ns+'uid');if(own&&own!==id){flush();ns=id+'/';N.clear();R.clear();await readAll();start0()}kv.set(ns+'uid',id);
- cloud=db;uid=id;assets=await claude.use('assets').catch(()=>null);
- base_().onSnapshot(s=>{clearTimeout(slow);gotBooks(s);if(!s.metadata.fromCache&&!connect.done){connect.done=true;push();fixLocal();(async()=>{for(const b of [...N.values()])if(b!==nb&&!b.del)try{gotPages(b.id,await pagesOf(b.id).get())}catch(e){}})()}},()=>{clearTimeout(slow);setState('off')});
- watchPages()}
+ const own=await kv.get(ns+'uid');if(own&&own!==id){finishEdit();flush();ns=id+'/';N.clear();R.clear();await readAll();start0()}await kv.set(ns+'uid',id);
+ uid=id;cloud=conta.banco(id);let first=true;
+ cloud.livros.ouvir(s=>{gotBooks(s);if(s.metadata.fromCache||!first)return;first=false;clearTimeout(slow);push();(async()=>{for(const b of [...N.values()])if(b!==nb&&!b.del&&!b.seed)try{gotPages(b.id,await paginas(b.id).ler())}catch(e){}})()},e=>{clearTimeout(slow);lost(e)});
+ watchPages();retryImgs()}
+function drawConta(){const d=$('conta');d.hidden=!conta;if(!conta)return;if(pessoa){const s=btn('Sair de '+(pessoa.email||'sua conta'),()=>{flush();conta.sair()});d.replaceChildren(s);return}
+ const b=btn('Entrar com o Google',async()=>{b.disabled=true;try{await conta.entrar()}catch(e){const c=e?.code||'';if(!/popup-closed|cancelled-popup/.test(c))hint(/popup-blocked/.test(c)?'O navegador bloqueou a janela de login. Permita pop-ups e tente de novo.':/unauthorized-domain/.test(c)?'Falta autorizar este endereço no Firebase. Veja o README.':/network/.test(c)?'Sem conexão. Tente de novo quando a internet voltar.':'Não consegui entrar. Tente de novo.')}b.disabled=false});b.className='go';d.replaceChildren(b)}
 const books=()=>[...N.values()].filter(b=>!b.del).sort((a,b)=>b.u-a.u);
 async function readAll(){for(const[k,v]of await kv.all(ns+'nb:'))N.set(v.id,v);for(const[k,v]of await kv.all(ns+'pg:'))R.set(k.slice((ns+'pg:').length),v);UI=(await kv.get(ns+'ui'))||{open:null,pos:{},sound:true}}
 /* primeiro uso: traz o caderno do protótipo antigo ou monta o de exemplo */
@@ -261,15 +285,13 @@ function start0(){let b=N.get(UI.open);if(!b||b.del)b=books()[0];
 /* ---------- imagens ---------- */
 const IM=new Map();
 async function loadImg(ref){const h=IM.get(ref);if(h){IM.delete(ref);IM.set(ref,h);return h.p}const e={img:null,bad:false};IM.set(ref,e);
- e.p=(async()=>{const go=u=>new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=u});try{const b=await kv.get('im:'+ref);if(b)e.img=await go(URL.createObjectURL(b));else if(/^a:[\w-]+$/.test(ref)){const u='/_blob/'+ref.slice(2);e.img=await go(u);fetch(u).then(r=>r.ok&&r.blob()).then(b=>b&&kv.set('im:'+ref,b)).catch(()=>{})}else e.bad=true}catch(x){e.bad=true}
+ e.p=(async()=>{const go=u=>new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=u});try{let b=await kv.get('im:'+ref);if(!b&&cloud&&/^a:[\w-]+$/.test(ref)){b=await cloud.fotos.baixar(ref.slice(2));if(b)kv.set('im:'+ref,b)}if(b)e.img=await go(URL.createObjectURL(b));else e.bad=true}catch(x){e.bad=true}
   for(const[k,v]of IM){if(IM.size<=24)break;if(v.img&&v!==e){if(v.img.src.startsWith('blob:'))URL.revokeObjectURL(v.img.src);IM.delete(k)}}
   return e})();return e.p}
 function image(ref){const e=IM.get(ref);if(e&&(e.img||e.bad))return e;if(!e)loadImg(ref).then(()=>{cache.clear();paint();warm()});return null}
-async function upload(blob){for(let i=0;i<3;i++)try{return'a:'+(await assets.upload(blob)).id}catch(e){if(!['rate_limited','store_unavailable'].includes(e?.code))return null;await new Promise(r=>setTimeout(r,2500*(i+1)))}return null}
-async function putImg(blob){const ref=(assets&&await upload(blob))||'l:'+rid();await kv.set('im:'+ref,blob);return ref}
-/* fotos coladas sem internet sobem quando a nuvem volta */
-async function fixLocal(){if(!assets)return;flush();const refs=new Set();for(const r of R.values())for(const m of r.s.matchAll(/"(l:[a-z0-9]+)"/g))refs.add(m[1]);
- for(const l of refs){const b=await kv.get('im:'+l);if(!b)continue;const a=await upload(b);if(!a)return;await kv.set('im:'+a,b);flush();for(const[k,r]of R)if(r.s.includes(`"${l}"`)){r.s=r.s.replaceAll(`"${l}"`,`"${a}"`);stamp(r);kv.set(ns+'pg:'+k,{...r})}lateOpen=true;late();pushSoon()}}
+/* a foto fica no aparelho e entra na fila de envio: sobe antes da página que a usa */
+async function putImg(blob){const ref='a:'+rid();await kv.set('im:'+ref,blob);await kv.set(ns+'up:'+ref,1);return ref}
+function retryImgs(){let n=0;for(const[k,v]of IM)if(v.bad){IM.delete(k);n++}if(n){cache.clear();paint()}}
 const refsOf=p=>[p.bg,...p.obj.map(o=>o.src)].filter(Boolean);
 
 /* ---------- desenho da folha ---------- */
@@ -625,8 +647,9 @@ async function makePdf(list,tick){const E=new TextEncoder(),parts=[],off=[];let 
  add('%PDF-1.4\n');ob(1,'<</Type/Catalog/Pages 2 0 R>>');ob(2,`<</Type/Pages/Count ${list.length}/Kids[${list.map((_,i)=>3+i*3+' 0 R').join(' ')}]>>`);
  for(let i=0;i<list.length;i++){if(tick(i)===false)return null;const s=await shot(list[i]),o=3+i*3,c='q 595 0 0 833 0 0 cm /I Do Q';ob(o,`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 833]/Resources<</XObject<</I ${o+1} 0 R>>>>/Contents ${o+2} 0 R>>`);ob(o+1,`<</Type/XObject/Subtype/Image/Width ${s.w}/Height ${s.h}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${s.d.length}>>stream\n`,s.d,'\nendstream');ob(o+2,`<</Length ${c.length}>>stream\n${c}\nendstream`);await new Promise(r=>setTimeout(r))}
  const x=n;add(`xref\n0 ${off.length}\n0000000000 65535 f \n`+off.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+`trailer<</Size ${off.length}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`);return new Blob(parts,{type:'application/pdf'})}
-async function exportPdf(list,name){if(!downloads)return hint('Baixar arquivos não está disponível aqui. Abra a página no claude.ai, com a sua conta.');const s=wait_('Montando o PDF');let b;try{b=await makePdf(list,i=>s.tick(`Página ${i+1} de ${list.length}`))}catch(e){closeSheet();return hint('Não consegui montar o PDF. Tente de novo.')}if(!b)return;
- const t=$('sheet').querySelector('p');t.textContent='O PDF está pronto.';const g=btn('Baixar PDF',async()=>{try{await downloads.save({filename:name.replace(/[\\/:*?"<>|]+/g,' ').trim().slice(0,80)+'.pdf',data:b});closeSheet();hint('PDF salvo.')}catch(e){if(e?.code==='declined')return;t.textContent=e?.code==='host_unavailable'?'Este app não consegue salvar arquivos. Abra a página no navegador.':'Não deu para salvar agora. Tente de novo.'}});g.className='big';$('sheet').append(g)}
+async function exportPdf(list,name){const s=wait_('Montando o PDF');let b;try{b=await makePdf(list,i=>s.tick(`Página ${i+1} de ${list.length}`))}catch(e){closeSheet();return hint('Não consegui montar o PDF. Tente de novo.')}if(!b)return;
+ const t=$('sheet').querySelector('p');t.textContent='O PDF está pronto.';const g=btn('Baixar PDF',()=>{download(name.replace(/[\\/:*?"<>|]+/g,' ').trim().slice(0,80)+'.pdf',b);closeSheet();hint('PDF baixado.')});g.className='big';$('sheet').append(g)}
+function download(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
 function wait_(title){const s=sheet(title),p=document.createElement('p');p.setAttribute('role','status');s.append(p);const me={};wait_.me=me;return{tick(t){if(s.hidden||wait_.me!==me)return false;p.textContent=t}}}
 const btn=(t,fn)=>{const b=document.createElement('button');b.textContent=t;b.onclick=fn;return b};
 
@@ -671,6 +694,29 @@ function drawShelf(){const all=books(),fs=[...new Set(all.map(b=>b.folder).filte
   const t=document.createElement('b'),s=document.createElement('span');t.textContent=b.cover.title||'Sem título';s.textContent=(b.folder?b.folder+', ':'')+b.order.length+' páginas';e.append(c,t,s);g.append(e)}
  $('none').hidden=!!hits.length||!q;const gone=[...N.values()].filter(b=>b.del);const u=$('gone');u.hidden=!gone.length;u.textContent=gone.length===1?'Recuperar 1 caderno apagado':`Recuperar ${gone.length} cadernos apagados`;u.onclick=()=>{gone.forEach(b=>{b.del=false;touchBook(b)});drawShelf()};setState(state)}
 $('q').oninput=drawShelf;$('home').onclick=shelf;
+/* ---------- cópia de segurança: um arquivo com cadernos, páginas e fotos ---------- */
+const REF=/"([al]:[\w-]+)"/g,ID=/^[\w-]+$/;
+const dataUrl=b=>new Promise((r,j)=>{const f=new FileReader();f.onload=()=>r(f.result);f.onerror=()=>j(f.error);f.readAsDataURL(b)});
+async function backup(){flush();const s=wait_('Baixar cópia de segurança');s.tick('Juntando os cadernos');
+ try{const bs=books(),pg=[],refs=new Set();for(const b of bs)for(const p of idsOf(b.order)){const r=R.get(b.id+':'+p);if(!r)continue;pg.push([b.id+':'+p,r.s]);for(const m of r.s.matchAll(REF))refs.add(m[1])}
+  const parts=['{"app":"my-notebook","v":1,"livros":',JSON.stringify(bs.map(({id,created,folder,order,cover})=>({id,created,folder,order,cover}))),',"paginas":',JSON.stringify(pg),',"fotos":{'];let n=0,miss=0,i=0;
+  for(const ref of refs){if(s.tick(`Foto ${++i} de ${refs.size}`)===false)return;let b=await kv.get('im:'+ref);if(!b&&cloud&&ref[0]==='a')b=await cloud.fotos.baixar(ref.slice(2)).catch(()=>null);if(!b){miss++;continue}parts.push((n++?',':'')+JSON.stringify(ref)+':'+JSON.stringify(await dataUrl(b)))}
+  parts.push('}}');const file=new Blob(parts,{type:'application/json'});if(s.tick(miss?`A cópia está pronta, mas ${miss===1?'1 foto não está':miss+' fotos não estão'} neste aparelho e ficou de fora.`:'A cópia está pronta.')===false)return;
+  const d=new Date(),z=x=>String(x).padStart(2,'0'),g=btn('Baixar cópia',()=>{download(`my-notebook ${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())}.json`,file);closeSheet();hint('Cópia baixada.')});g.className='big';$('sheet').append(g)}
+ catch(e){closeSheet();hint('Não consegui montar a cópia. Tente de novo.')}}
+/* restaurar só acrescenta: caderno igual é pulado, caderno diferente entra como outro */
+async function restore(f){const s=wait_('Restaurar cópia');s.tick('Lendo o arquivo');let made=0,same=0;
+ try{const d=JSON.parse(await f.text());if(d?.app!=='my-notebook'||d.v!==1||!Array.isArray(d.livros)||!Array.isArray(d.paginas))throw 0;const pg=new Map(d.paginas);
+  for(const[,x]of pg)dec(x);for(const b of d.livros)if(!ID.test(b.id)||!Array.isArray(b.order)||!b.order.length||b.order.length%2||!b.order.every(p=>ID.test(p))||typeof b.cover!=='object')throw 0;
+  for(const[ref,u]of Object.entries(d.fotos||{})){if(!/^[al]:[\w-]+$/.test(ref)||!/^data:image\//.test(u))continue;if(!await kv.get('im:'+ref))await kv.set('im:'+ref,await(await fetch(u)).blob());if(ref[0]==='a')await kv.set(ns+'up:'+ref,1)}
+  for(const o of d.livros){const cur=N.get(o.id),ids=idsOf(o.order).filter(p=>pg.has(o.id+':'+p));
+   if(cur&&!cur.del&&ids.every(p=>R.get(cur.id+':'+p)?.s===pg.get(o.id+':'+p))){same++;continue}
+   const b=newBook({...o.cover,rib:{...o.cover.rib}});b.id=cur?rid():o.id;b.created=+o.created||Date.now();b.folder=String(o.folder||'');b.order=[...o.order];if(cur&&!cur.del)b.cover.title=(b.cover.title+' (cópia)').slice(0,32);
+   for(const p of ids){const r={s:pg.get(o.id+':'+p),base:0,u:0},k=b.id+':'+p;stamp(r);R.set(k,r);kv.set(ns+'pg:'+k,{...r})}touchBook(b);made++}}
+ catch(e){closeSheet();return hint('Esse arquivo não é uma cópia do My Notebook.')}
+ closeSheet();retryImgs();drawShelf();hint(made?(made===1?'1 caderno restaurado.':made+' cadernos restaurados.'):same?'Esses cadernos já estavam aqui.':'A cópia não tinha cadernos.')}
+$('bkp').onchange=()=>{const f=$('bkp').files[0];if(f)restore(f)};
+$('copia').append(btn('Baixar cópia de segurança',backup),btn('Restaurar uma cópia',()=>{$('bkp').value='';$('bkp').click()}));
 /* todas as páginas */
 function overview(){const s=sheet('Páginas'),g=document.createElement('div');g.className='pages';s.append(g);const n=LAST-3;for(let i=2;i<LAST-1;i++){const b=btn('',()=>{closeSheet();goTo(i)}),c=mk(150,210),x=c.getContext('2d');x.scale(.25,.25);const t=document.createElement('span');t.textContent=i-1;b.setAttribute('aria-label','Página '+(i-1));if(visible().includes(i))b.setAttribute('aria-current','true');b.append(c,t);g.append(b);
   const go=()=>{x.save();whole(x,i,.25);extras(x,i);x.restore()};go();const r=refsOf(S.pages[i]);if(r.length&&i<62)Promise.all(r.map(loadImg)).then(()=>c.isConnected&&go())}
@@ -679,7 +725,7 @@ $('where').onclick=overview;
 
 /* ---------- início ---------- */
 const ro=new ResizeObserver(()=>nb&&layout());
-(async()=>{await kv.open();await readAll();start0();ro.observe(stage);if(!kv.db)hint('Este navegador não deixa guardar o caderno neste aparelho.');connect().catch(()=>setState('off'));
+(async()=>{await kv.open();await readAll();start0();ro.observe(stage);if(!kv.db)hint('Este navegador não deixa guardar o caderno neste aparelho.');connect().catch(()=>setState('off'));navigator.storage?.persist?.().catch(()=>{});if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
  await Promise.all([...FONTS.map((f,i)=>document.fonts.load(FS[i]+'px '+f,'Ág')),document.fonts.load('700 46px "Oleo Script"')]).catch(()=>{});cache.clear();
  if(nb.seed&&!undo.length&&!editing&&!touched.size){sample().forEach((p,i)=>{if(p.obj.length)R.get(key(S.ids[i])).s=enc(p)});reopen()}paint()})();
 }

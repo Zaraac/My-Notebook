@@ -1,0 +1,12 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Cada pessoa só lê e grava o que é dela.
+    match /data/users/{uid}/{resto=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+    match /imagens/{uid}/{resto=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}
