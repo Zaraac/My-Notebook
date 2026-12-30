@@ -2,7 +2,7 @@
 
 Caderno digital em português para tablet, celular e computador: escrever, desenhar, colar post-its, adesivos e fotos, importar e baixar PDF. Funciona sem internet e pode ser instalado como app.
 
-Endereço, depois do passo 1: https://zaraac.github.io/my-notebook/ (se não abrir, use o endereço que o GitHub mostra em Settings, Pages).
+Endereço, depois do passo 1: https://zaraac.github.io/My-Notebook/ (se não abrir, use o endereço que o GitHub mostra em Settings, Pages).
 
 ## 1. Pôr o site no ar
 No GitHub, abra **Settings → Pages**. Em *Source*, escolha **Deploy from a branch**, branch **main**, pasta **/ (root)**, e salve. O site aparece em alguns minutos.
