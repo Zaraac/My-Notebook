@@ -1,9 +1,9 @@
 /* Faz o caderno abrir sem internet.
    Bibliotecas, fontes e ícones: direto da cópia guardada. Se trocar algum, mude o número da CAIXA.
    Página e código do app: rede primeiro, com a cópia guardada como reserva. */
-const CAIXA = 'my-notebook-1';
+const CAIXA = 'my-notebook-2';
 const FIXOS = ['pdf.min.js', 'pdf.worker.min.js', 'vendor/firebase.js',
-  'fonts/andika-latin-400-normal.woff2', 'fonts/andika-latin-700-normal.woff2', 'fonts/caveat-latin-500-normal.woff2',
+  'fonts/gabarito-latin-wght-normal.woff2', 'fonts/caveat-latin-500-normal.woff2',
   'fonts/oleo-script-latin-700-normal.woff2', 'fonts/patrick-hand-latin-400-normal.woff2', 'fonts/special-elite-latin-400-normal.woff2',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable.png', 'icons/apple-touch-icon.png'];
 const APP = ['./', 'config.js', 'nuvem.js', 'manifest.webmanifest'];

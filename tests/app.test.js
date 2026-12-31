@@ -15,7 +15,7 @@ test('escreve, guarda no aparelho e não chama nenhum site de fora', async () =>
   await p.reload(); await p.waitForTimeout(600);
   assert.equal(await tracos(p), n);
   assert.match(await p.textContent('#where'), /^1 de/);
-  assert.equal(await p.evaluate(() => [...document.fonts].filter(f => f.status === 'loaded').length >= 5), true);
+  assert.equal(await p.evaluate(() => [...document.fonts].filter(f => f.status === 'loaded').length >= 4), true);
   await p.click('#home');
   assert.equal(await p.isVisible('#conta'), false, 'sem Firebase não há botão de entrar');
   assert.deepEqual(p.erros, []); assert.deepEqual(p.fora, []); await c.close();
@@ -93,18 +93,43 @@ test('página cheia continua leve no traço e na borracha', async t => {
   assert.ok(traco < 100 && borracha < 100); assert.deepEqual(q.erros, []); await c.close(); await c2.close();
 });
 
-test('menu em abas: painel ao lado no tablet, capa e mesa ficam guardadas', async () => {
+test('menu em abas: painel ao lado no tablet, capa e modo escuro ficam guardados', async () => {
   const c = await b.newContext({ viewport: { width: 1180, height: 820 } }), p = await abrir(c, s.url);
   await p.click('#next'); await p.waitForTimeout(1000); await p.click('#menu');
   const folha = await p.locator('#cv').boundingBox(), painel = await p.locator('#sheet').boundingBox();
   assert.ok(folha.x + folha.width <= painel.x + 1, 'o painel não cobre o caderno');
   await p.click('text=Quadriculada'); await p.click('role=tab[name="Capa"]'); await p.fill('#in-title', 'Biologia'); await p.click('text=Bolinhas');
-  await p.click('role=tab[name="Mesa"]'); await p.click('text=Noite'); await p.click('#close'); await p.waitForTimeout(700);
-  assert.equal((await p.locator('#cv').boundingBox()).width, 1180);
+  await p.click('role=tab[name="Tela"]'); await p.click('text="Escuro"'); await p.click('#close'); await p.waitForTimeout(700);
+  assert.equal((await p.locator('#cv').boundingBox()).width, 1088);
   await p.reload(); await p.waitForTimeout(600);
-  assert.equal(await p.getAttribute('body', 'data-mesa'), '3');
+  assert.equal(await p.evaluate(() => document.body.hasAttribute('data-escuro')), true);
   const [, cad] = (await guardado(p, 'nb:'))[0]; assert.equal(cad.cover.title, 'Biologia'); assert.equal(cad.cover.pat, 3);
   assert.ok((await paginas(p)).some(x => x.paper === 1));
   await p.click('#home'); await p.click('#novo'); await p.waitForSelector('#in-title'); assert.equal(await p.inputValue('#in-title'), 'Caderno novo');
+  assert.deepEqual(p.erros, []); await c.close();
+});
+
+test('as cores da capa têm contraste e a barra cabe em qualquer tela', async () => {
+  const c = await b.newContext({ viewport: { width: 1180, height: 820 } }), p = await abrir(c, s.url);
+  await p.click('#menu'); await p.click('role=tab[name="Capa"]');
+  const lum = h => { const [r, g, z] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * z; };
+  const contraste = (a, z) => { const [x, y] = [lum(a), lum(z)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+  const cores = () => p.evaluate(() => ['--spine', '--desk', '--on'].map(k => document.body.style.getPropertyValue(k)));
+  for (const modo of ['light', 'dark']) {
+    await p.emulateMedia({ colorScheme: modo });
+    for (let i = 1; i <= 10; i++) {
+      await p.click(`[aria-label="Cor ${i}"]`); const [barra, fundo, texto] = await cores();
+      assert.ok(contraste('#ffffff', barra) >= 4.5, `barra ${i} ${modo}`); assert.ok(contraste(texto, fundo) >= 7, `texto ${i} ${modo}`);
+    }
+  }
+  await p.click('#close');
+  for (const [w, h] of [[1180, 820], [1024, 640], [844, 390], [820, 1180], [390, 844], [360, 640]]) {
+    await p.setViewportSize({ width: w, height: h });
+    for (const t of ['#t-caneta', '#t-texto']) {
+      await p.click(t); await p.waitForTimeout(100);
+      const ruim = await p.evaluate(() => { const r = [...document.querySelectorAll('#tools button,#opts button')].map(e => e.getBoundingClientRect()); return r.some(a => a.left < 0 || a.top < 0 || a.right > innerWidth + 1 || a.bottom > innerHeight + 1) || r.some((a, i) => r.some((z, j) => j > i && a.left < z.right - 1 && z.left < a.right - 1 && a.top < z.bottom - 1 && z.top < a.bottom - 1)); });
+      assert.equal(ruim, false, `${w}x${h} ${t}`);
+    }
+  }
   assert.deepEqual(p.erros, []); await c.close();
 });
