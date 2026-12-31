@@ -23,7 +23,7 @@ test('escreve, guarda no aparelho e não chama nenhum site de fora', async () =>
 
 test('baixa o caderno em PDF e importa esse PDF', async () => {
   const c = await b.newContext(TELA), p = await abrir(c, s.url);
-  await p.click('#menu'); await p.click('text=Baixar o caderno em PDF'); await p.waitForSelector('text=Baixar PDF', { timeout: 60000 });
+  await p.click('#menu'); await p.click('role=tab[name="Arquivos"]'); await p.click('text=Baixar o caderno em PDF'); await p.waitForSelector('text=Baixar PDF', { timeout: 60000 });
   const d = await baixar(p, '#sheet .big'), arq = await d.path(), bytes = fs.readFileSync(arq);
   assert.equal(d.suggestedFilename(), 'Meu caderno.pdf');
   assert.equal(bytes.subarray(0, 5).toString(), '%PDF-');
@@ -91,4 +91,20 @@ test('página cheia continua leve no traço e na borracha', async t => {
   t.diagnostic(`95% dos quadros: traço ${traco.toFixed(1)} ms, borracha ${borracha.toFixed(1)} ms`);
   assert.notEqual(await tracos(q), n0, 'a borracha apagou');
   assert.ok(traco < 100 && borracha < 100); assert.deepEqual(q.erros, []); await c.close(); await c2.close();
+});
+
+test('menu em abas: painel ao lado no tablet, capa e mesa ficam guardadas', async () => {
+  const c = await b.newContext({ viewport: { width: 1180, height: 820 } }), p = await abrir(c, s.url);
+  await p.click('#next'); await p.waitForTimeout(1000); await p.click('#menu');
+  const folha = await p.locator('#cv').boundingBox(), painel = await p.locator('#sheet').boundingBox();
+  assert.ok(folha.x + folha.width <= painel.x + 1, 'o painel não cobre o caderno');
+  await p.click('text=Quadriculada'); await p.click('role=tab[name="Capa"]'); await p.fill('#in-title', 'Biologia'); await p.click('text=Bolinhas');
+  await p.click('role=tab[name="Mesa"]'); await p.click('text=Noite'); await p.click('#close'); await p.waitForTimeout(700);
+  assert.equal((await p.locator('#cv').boundingBox()).width, 1180);
+  await p.reload(); await p.waitForTimeout(600);
+  assert.equal(await p.getAttribute('body', 'data-mesa'), '3');
+  const [, cad] = (await guardado(p, 'nb:'))[0]; assert.equal(cad.cover.title, 'Biologia'); assert.equal(cad.cover.pat, 3);
+  assert.ok((await paginas(p)).some(x => x.paper === 1));
+  await p.click('#home'); await p.click('#novo'); await p.waitForSelector('#in-title'); assert.equal(await p.inputValue('#in-title'), 'Caderno novo');
+  assert.deepEqual(p.erros, []); await c.close();
 });
